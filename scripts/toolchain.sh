@@ -36,27 +36,56 @@ TC4_BIN=${TC4_BIN:-"riscv64-unknown-elf-gcc"}
 TC4_BIN_FULL="riscv/bin/${TC4_BIN}"
 TC4_SHA256=${TC4_SHA256:-"65cbdaa654890b02bf5d83c8f9a054bbf105126a08bb483d31620890851310bf"}
 
-# ===== TC5: xPack riscv-none-elf bare-metal GCC (NuttX SDK, gz) =====
+# Kendryte mirror for the NuttX-side toolchains (TC5..TC8). Always tried LAST
+# (see _order_kendryte_last) -- GitHub first where a GitHub origin exists.
+K230_TC_MIRROR=${K230_TC_MIRROR:-"https://download.kendryte.com/developer/tools/toolchains"}
+XPACK_GH=https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download
+
+# ===== TC5: xPack riscv-none-elf GCC 14.3 -- DEFAULT NuttX toolchain =====
 # NuttX's arch/risc-v cmake auto-detects `riscv-none-elf-gcc`.  We also symlink
-# `riscv64-unknown-elf-*` (see download_tc5) so the OpenSBI make
+# `riscv64-unknown-elf-*` (see _xpack_symlinks) so the OpenSBI make
 # (CROSS_COMPILE=riscv64-unknown-elf-) and the host baseline both work.
-TC5_URLS=${TC5_URLS:-"https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v13.2.0-2/xpack-riscv-none-elf-gcc-13.2.0-2-linux-x64.tar.gz"}
-TC5_VERSION=${TC5_VERSION:-"13.2.0-2"}
-TC5_DIR=${TC5_DIR:-"xpack-riscv-none-elf-gcc-13.2.0-2"}
+# Was 13.2.0-2 up to image v0.4.x; that build now lives on as TC8, and an
+# existing 13.2 install is migrated automatically (see migrate_nuttx_toolchain).
+TC5_URLS=${TC5_URLS:-"$XPACK_GH/v14.3.0-1/xpack-riscv-none-elf-gcc-14.3.0-1-linux-x64.tar.gz $K230_TC_MIRROR/xpack-riscv-none-elf-gcc-14.3.0-1-linux-x64.tar.gz"}
+TC5_VERSION=${TC5_VERSION:-"14.3.0-1"}
+TC5_DIR=${TC5_DIR:-"xpack-riscv-none-elf-gcc-14.3.0-1"}
 TC5_BIN=${TC5_BIN:-"riscv-none-elf-gcc"}
 TC5_BIN_FULL="bin/${TC5_BIN}"
-TC5_SHA256=${TC5_SHA256:-"52545afb900200fbf65fe05f7ce7090b8a42c64091f4f5d43cae6bb68ea2434a"}  # xpack v13.2.0-2 linux-x64 (verified vs official .sha)
+TC5_SHA256=${TC5_SHA256:-"be1768ef22789f4d9c41384e0261996f51724b84c2efa940d975dd7d9938c726"}  # xpack v14.3.0-1 linux-x64 (verified vs official .sha)
 
-# ===== TC6: LLVM / clang for riscv (NuttX SDK, structure only) =====
-# Placeholder slot for the future LLVM switch.  Leave TC6_URLS empty to keep it
-# a no-op; when set, NuttX's CLANG toolchain expects `riscv64-unknown-elf-clang`
-# / `riscv64-unknown-elf-llvm-*` on PATH (see Toolchain.cmake CLANG branch).
-TC6_URLS=${TC6_URLS:-""}
-TC6_VERSION=${TC6_VERSION:-"unset"}
-TC6_DIR=${TC6_DIR:-"llvm-riscv-none-elf"}
+# ===== TC6: XuanTie LLVM V2.4.0 (clang 18.1.8, elf-newlib) -- download only =====
+# Not wired into any build yet. Note for future use with NuttX: its bundled
+# libgcc.a is posix-threaded against newlib pthread types and hangs C++ `throw`
+# on NuttX -- link TC5's single-threaded libgcc.a instead (see the NuttX SDK's
+# toolchain-selection doc). Binaries need libtinfo.so.5 (in the image).
+TC6_URLS=${TC6_URLS:-"$K230_TC_MIRROR/Xuantie-900-llvm-elf-newlib-x86_64-V2.4.0-20260330.tar.gz"}
+TC6_VERSION=${TC6_VERSION:-"V2.4.0-20260330"}
+TC6_DIR=${TC6_DIR:-"Xuantie-900-llvm-elf-newlib-x86_64-V2.4.0"}
 TC6_BIN=${TC6_BIN:-"clang"}
 TC6_BIN_FULL="bin/${TC6_BIN}"
-TC6_SHA256=${TC6_SHA256:-""}
+TC6_SHA256=${TC6_SHA256:-"991f5fc7e6880612879943f389aea441383bf2025fa8054f6ede6a31efe76a80"}
+TC6_EXT=${TC6_EXT:-"gz"}
+
+# ===== TC7: xPack riscv-none-elf GCC 15.2 -- download only =====
+# Not the default: NuttX's bundled libc++ 17.0.6 headers do not compile with
+# GCC 15 yet (see the NuttX SDK's toolchain-selection doc).
+TC7_URLS=${TC7_URLS:-"$XPACK_GH/v15.2.0-1/xpack-riscv-none-elf-gcc-15.2.0-1-linux-x64.tar.gz $K230_TC_MIRROR/xpack-riscv-none-elf-gcc-15.2.0-1-linux-x64.tar.gz"}
+TC7_VERSION=${TC7_VERSION:-"15.2.0-1"}
+TC7_DIR=${TC7_DIR:-"xpack-riscv-none-elf-gcc-15.2.0-1"}
+TC7_BIN=${TC7_BIN:-"riscv-none-elf-gcc"}
+TC7_BIN_FULL="bin/${TC7_BIN}"
+TC7_SHA256=${TC7_SHA256:-"aaaa8060c914851a3e5ee1ba82cc3d6f80972f90638a05c6e823a37557a33758"}
+
+# ===== TC8: xPack riscv-none-elf GCC 13.2 -- legacy (former TC5), download only =====
+# Same dir/version as the old TC5, so an existing install stays valid and is
+# simply no longer put on PATH. Kept for fallback/bisecting only.
+TC8_URLS=${TC8_URLS:-"$XPACK_GH/v13.2.0-2/xpack-riscv-none-elf-gcc-13.2.0-2-linux-x64.tar.gz"}
+TC8_VERSION=${TC8_VERSION:-"13.2.0-2"}
+TC8_DIR=${TC8_DIR:-"xpack-riscv-none-elf-gcc-13.2.0-2"}
+TC8_BIN=${TC8_BIN:-"riscv-none-elf-gcc"}
+TC8_BIN_FULL="bin/${TC8_BIN}"
+TC8_SHA256=${TC8_SHA256:-"52545afb900200fbf65fe05f7ce7090b8a42c64091f4f5d43cae6bb68ea2434a"}
 
 # ===== Check if toolchain is already installed and valid =====
 # Args: DIR, VERSION, BIN (filename only), BIN_FULL (relative path from DIR)
@@ -210,7 +239,13 @@ install_toolchain() {
     mkdir -p "$TOOLCHAIN_ROOT"
 
     # Download (validated per-source: non-empty + sha256 when configured)
-    download_with_fallback "$URLS" "$TMP" "$SHA256"
+    # Explicit checks, not `set -e`: callers run this under `if !`/`||`, where
+    # errexit is suppressed and a failed download would fall through into the
+    # extract/mv steps below (and could mv the whole toolchain root).
+    if ! download_with_fallback "$URLS" "$TMP" "$SHA256"; then
+        exec 9>&-
+        return 1
+    fi
 
     # Determine extraction command
     local EXTRACT_CMD=""
@@ -233,6 +268,11 @@ install_toolchain() {
     # Detect actual directory name inside tarball
     local EXTRACTED_DIR
     EXTRACTED_DIR=$(tar $LIST_FLAGS "$TMP" 2>/dev/null | head -1 | sed 's|^\./||' | cut -f1 -d"/")
+    if [ -z "$EXTRACTED_DIR" ]; then
+        echo "[k230] error: cannot read top-level dir from $TMP"
+        rm -f "$TMP"; exec 9>&-
+        return 1
+    fi
     echo "[k230] extracted dir: $EXTRACTED_DIR"
 
     # Extract
@@ -317,46 +357,67 @@ download_tc4() {
         "gz"
 }
 
-download_tc5() {
-    install_toolchain \
-        "tc5-nuttx-gcc" \
-        "$TC5_VERSION" \
-        "$TC5_BIN" \
-        "$TC5_BIN_FULL" \
-        "$TC5_URLS" \
-        "$TC5_SHA256" \
-        "$TC5_DIR" \
-        "gz"
+# riscv64-unknown-elf-* -> riscv-none-elf-* so the OpenSBI make
+# (CROSS_COMPILE=riscv64-unknown-elf-) and the host baseline both resolve.
+_xpack_symlinks() {
+    local bindir="$TOOLCHAIN_ROOT/$1/bin" f base alias
+    [ -d "$bindir" ] || return 0
+    for f in "$bindir"/riscv-none-elf-*; do
+        [ -e "$f" ] || continue
+        base=$(basename "$f")
+        alias="riscv64-unknown-elf-${base#riscv-none-elf-}"
+        [ -e "$bindir/$alias" ] || ln -sf "$base" "$bindir/$alias"
+    done
+    echo "[k230] $1: riscv64-unknown-elf-* symlinks ready"
+}
 
-    # Symlink riscv64-unknown-elf-* -> riscv-none-elf-* so the OpenSBI make
-    # (CROSS_COMPILE=riscv64-unknown-elf-) and the host baseline both resolve.
-    local bindir="$TOOLCHAIN_ROOT/$TC5_DIR/bin"
-    if [ -d "$bindir" ]; then
-        local f base alias
-        for f in "$bindir"/riscv-none-elf-*; do
-            [ -e "$f" ] || continue
-            base=$(basename "$f")
-            alias="riscv64-unknown-elf-${base#riscv-none-elf-}"
-            [ -e "$bindir/$alias" ] || ln -sf "$base" "$bindir/$alias"
-        done
-        echo "[k230] tc5: riscv64-unknown-elf-* symlinks ready"
-    fi
+download_tc5() {
+    install_toolchain "tc5-nuttx-gcc14" "$TC5_VERSION" "$TC5_BIN" "$TC5_BIN_FULL" \
+        "$TC5_URLS" "$TC5_SHA256" "$TC5_DIR" "gz" || return 1
+    _xpack_symlinks "$TC5_DIR"
 }
 
 download_tc6() {
-    if [ -z "$TC6_URLS" ]; then
-        echo "[k230] tc6 (LLVM) URL not configured — set TC6_URLS to enable; skipping"
-        return 0
+    install_toolchain "tc6-xuantie-llvm" "$TC6_VERSION" "$TC6_BIN" "$TC6_BIN_FULL" \
+        "$TC6_URLS" "$TC6_SHA256" "$TC6_DIR" "$TC6_EXT"
+}
+
+download_tc7() {
+    install_toolchain "tc7-nuttx-gcc15" "$TC7_VERSION" "$TC7_BIN" "$TC7_BIN_FULL" \
+        "$TC7_URLS" "$TC7_SHA256" "$TC7_DIR" "gz" || return 1
+    _xpack_symlinks "$TC7_DIR"
+}
+
+download_tc8() {
+    install_toolchain "tc8-nuttx-gcc13" "$TC8_VERSION" "$TC8_BIN" "$TC8_BIN_FULL" \
+        "$TC8_URLS" "$TC8_SHA256" "$TC8_DIR" "gz" || return 1
+    _xpack_symlinks "$TC8_DIR"
+}
+
+# ===== One-time migration of existing NuttX users: TC5 13.2 -> 14.3 =====
+# An old image installed the NuttX toolchain as xpack 13.2 into the persistent
+# volume. A volume holding that install but not the new TC5 belongs to a NuttX
+# user, so fetch the new default once (fail loud -- never fall back to 13.2).
+# The 13.2 dir is KEPT (now TC8, off PATH). Opt-out: K230_SKIP_TC_MIGRATE=1.
+# Returns 0 when nothing to do or migrated, 1 when the download failed.
+migrate_nuttx_toolchain() {
+    [ "${K230_SKIP_TC_MIGRATE:-0}" = 1 ] && return 0
+    [ -f "$TOOLCHAIN_ROOT/$TC8_DIR/.installed" ] || return 0
+    check_toolchain "$TOOLCHAIN_ROOT/$TC5_DIR" "$TC5_VERSION" "$TC5_BIN" "$TC5_BIN_FULL" >/dev/null 2>&1 && return 0
+    echo "[k230] ============================================================"
+    echo "[k230] NuttX toolchain upgrade: xPack GCC 13.2 -> 14.3 (one-time, ~400 MB)"
+    echo "[k230] The old 13.2 install is kept as TC8 but no longer on PATH."
+    echo "[k230] ============================================================"
+    if ! ( download_tc5 ) || ! check_toolchain "$TOOLCHAIN_ROOT/$TC5_DIR" "$TC5_VERSION" "$TC5_BIN" "$TC5_BIN_FULL" >/dev/null 2>&1; then
+        echo "[k230] error: could not download the new NuttX toolchain (TC5 xPack 14.3)." >&2
+        echo "[k230]   retry:     k230 download-toolchains nuttx" >&2
+        echo "[k230]   offline:   K230_SKIP_TC_MIGRATE=1 k230 ...   (NuttX builds will then lack a toolchain on PATH)" >&2
+        return 1
     fi
-    install_toolchain \
-        "tc6-llvm" \
-        "$TC6_VERSION" \
-        "$TC6_BIN" \
-        "$TC6_BIN_FULL" \
-        "$TC6_URLS" \
-        "$TC6_SHA256" \
-        "$TC6_DIR" \
-        "${TC6_EXT:-xz}"
+    echo "[k230] NuttX toolchain upgraded. Your NuttX SDK must be recent enough for GCC 14:"
+    echo "[k230]   run 'k230 west update'. Free 1.9 GB later with:"
+    echo "[k230]   docker run --rm -v k230_toolchains:/t alpine rm -rf /t/$TC8_DIR"
+    return 0
 }
 
 # ===== Toolchain aliases: name -> space-separated TC list =====
@@ -368,7 +429,7 @@ resolve_toolchain_set() {
     local norm
     norm=$(echo "${1:-}" | tr '[:upper:]' '[:lower:]')
     case "$norm" in
-        tc1|tc2|tc3|tc4|tc5|tc6) echo "$norm" ;;
+        tc1|tc2|tc3|tc4|tc5|tc6|tc7|tc8) echo "$norm" ;;
         linux)         echo "tc1 tc2" ;;
         rtos|rt-smart) echo "tc1 tc3" ;;
         nuttx)         echo "tc5" ;;
@@ -409,6 +470,14 @@ setup_env() {
             export K230_LLVM_TOOLCHAIN_DIR=$TOOLCHAIN_ROOT/$TC6_DIR
             export PATH=$K230_LLVM_TOOLCHAIN_DIR/bin:$PATH
             ;;
+        tc7)
+            export K230_NUTTX_TOOLCHAIN_DIR=$TOOLCHAIN_ROOT/$TC7_DIR
+            export PATH=$K230_NUTTX_TOOLCHAIN_DIR/bin:$PATH
+            ;;
+        tc8)
+            export K230_NUTTX_TOOLCHAIN_DIR=$TOOLCHAIN_ROOT/$TC8_DIR
+            export PATH=$K230_NUTTX_TOOLCHAIN_DIR/bin:$PATH
+            ;;
         linux)
             # linux SDK uses TC2 (6.6.0) as primary
             export K230_LINUX_TOOLCHAIN=$TOOLCHAIN_ROOT/$TC2_DIR
@@ -428,7 +497,7 @@ setup_env() {
             ;;
         *)
             echo "[k230] error: unknown toolchain '$NAME'"
-            echo "[k230] usage: setup_env {tc1|tc2|tc3|tc4|tc5|tc6|linux|rtos|nuttx|llvm|all}"
+            echo "[k230] usage: setup_env {tc1..tc8|linux|rtos|nuttx|llvm|all}"
             return 1
             ;;
     esac

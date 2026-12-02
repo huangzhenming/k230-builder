@@ -82,13 +82,15 @@ k230_setup_env() {
     if [ -d "/opt/toolchains/riscv64ilp32-elf-ubuntu-22.04-gcc-nightly-2024.06.25/riscv/bin" ]; then
         export PATH="/opt/toolchains/riscv64ilp32-elf-ubuntu-22.04-gcc-nightly-2024.06.25/riscv/bin:$PATH"
     fi
-    # TC5: NuttX bare-metal GCC (riscv-none-elf- + riscv64-unknown-elf- symlinks)
-    if [ -d "/opt/toolchains/xpack-riscv-none-elf-gcc-13.2.0-2/bin" ]; then
-        export PATH="/opt/toolchains/xpack-riscv-none-elf-gcc-13.2.0-2/bin:$PATH"
-    fi
-    # TC6: LLVM / clang (structure only; present once TC6 is configured)
-    if [ -d "/opt/toolchains/llvm-riscv-none-elf/bin" ]; then
-        export PATH="/opt/toolchains/llvm-riscv-none-elf/bin:$PATH"
+    # TC5: NuttX default bare-metal GCC (riscv-none-elf- + riscv64-unknown-elf-
+    # symlinks). Dir comes from toolchain.sh (single source of truth), so a
+    # legacy 13.2 install (TC8) left in the volume is never put on PATH.
+    # TC6 (XuanTie LLVM), TC7 (xPack 15), TC8 (xPack 13.2): download-only,
+    # intentionally NOT on PATH -- use them explicitly by full path.
+    local tc5_dir
+    tc5_dir=$(bash -c 'source /usr/local/bin/toolchain.sh >/dev/null 2>&1; echo "$TC5_DIR"')
+    if [ -n "$tc5_dir" ] && [ -d "/opt/toolchains/$tc5_dir/bin" ]; then
+        export PATH="/opt/toolchains/$tc5_dir/bin:$PATH"
     fi
 
     # Ensure workspace directory exists and has correct ownership
@@ -117,6 +119,18 @@ prepare_build_caches() {
 create_user
 
 setup_host_config
+
+# One-time NuttX toolchain migration for volumes populated by an older image
+# (xPack 13.2 -> TC5 xPack 14.3). Must run BEFORE k230_setup_env so the new
+# dir is on PATH. Fails loud: a NuttX volume is never left on 13.2 silently.
+case "${1:-}" in
+    list-toolchains) ;;
+    *)
+        if ! bash -c 'source /usr/local/bin/toolchain.sh && migrate_nuttx_toolchain'; then
+            exit 1
+        fi
+        ;;
+esac
 
 # (Re)build PATH now that any freshly-downloaded toolchains exist on disk.
 k230_setup_env

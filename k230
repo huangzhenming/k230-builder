@@ -135,11 +135,12 @@ case "${1:-}" in
         echo "  k230 download-toolchains <name ..>     download toolchains, see below"
         echo "  k230 help                              show this message"
         echo ""
-        echo "download-toolchains accepts TC1..TC6, or these names (aliases for a TC set):"
+        echo "download-toolchains accepts TC1..TC8, or these names (aliases for a TC set):"
         echo "  linux            TC1 + TC2"
         echo "  rtos, rt-smart   TC1 + TC3"
-        echo "  nuttx            TC5"
-        echo "  llvm             TC6"
+        echo "  nuttx            TC5 (xPack GCC 14.3)"
+        echo "  llvm             TC6 (XuanTie LLVM V2.4.0, download only)"
+        echo "  TC7 = xPack GCC 15.2, TC8 = legacy xPack GCC 13.2 (download only)"
         echo "  all              TC1 + TC2 + TC3 + TC5"
         echo ""
         echo "  e.g.  k230 download-toolchains nuttx  &&  k230 west build"
@@ -180,7 +181,7 @@ MAKE_J_LEVEL="-j$(_nproc)"
 # overrides, nncase knobs. Each is passed through only when set on the host
 # (docker `-e VAR` inherits the host value).
 ENV_ARGS=()
-for v in K230_NUTTX_TOOLCHAIN K230_CROSS_COMPILE CROSS_COMPILE \
+for v in K230_NUTTX_TOOLCHAIN K230_CROSS_COMPILE CROSS_COMPILE K230_SKIP_TC_MIGRATE \
          NNCASE_BASE_DIR NNCASE_PLUGIN_DIR NNCASE_TAG NNCASE_WHEEL_BUILD \
          K230_RTOS_SDK_DIR K230_LINUX_SDK_DIR K230_NUTTX_EXPORT_DIR; do
     [ -n "${!v+x}" ] && ENV_ARGS+=(-e "$v")

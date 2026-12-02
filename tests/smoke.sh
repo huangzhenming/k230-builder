@@ -53,13 +53,15 @@ out=$(docker run --rm --entrypoint bash "$IMAGE" -c '
 [ "$out" = "tc5" ] || { echo "[smoke] FAIL: nuttx -> $out want=tc5"; exit 1; }
 echo "  ok: nuttx -> $out"
 
-echo "[smoke] 3/3 list-toolchains advertises TC5/TC6"
+echo "[smoke] 3/3 list-toolchains advertises TC5..TC8"
 # Capture first, then match.  Piping straight into `grep -q` makes grep exit on
 # the first match and SIGPIPE list-toolchains, which under `set -o pipefail`
 # surfaces as a spurious failure of this step.
 tc_list=$(docker run --rm --entrypoint list-toolchains "$IMAGE")
-grep -q "TC5" <<<"$tc_list" \
-    || { echo "[smoke] FAIL: list-toolchains missing TC5"; exit 1; }
+for t in TC5 TC6 TC7 TC8 "GCC 14.3"; do
+    grep -q "$t" <<<"$tc_list" \
+        || { echo "[smoke] FAIL: list-toolchains missing $t"; exit 1; }
+done
 echo "  ok"
 
 echo "[smoke] PASS"

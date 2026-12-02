@@ -9,7 +9,7 @@ esac
 
 if [ $# -eq 0 ]; then
     echo "[k230] error: no toolchain specified" >&2
-    echo "[k230] usage: download-toolchains <TC1..TC6|linux|rtos|rt-smart|nuttx|llvm|all> [...]" >&2
+    echo "[k230] usage: download-toolchains <TC1..TC8|linux|rtos|rt-smart|nuttx|llvm|all> [...]" >&2
     echo "[k230] run 'download-toolchains -l' to list toolchains" >&2
     exit 2
 fi
@@ -23,6 +23,6 @@ for arg in "$@"; do
     for tc in $set_list; do
         [ -n "${seen[$tc]:-}" ] && continue
         seen[$tc]=1
-        "download_$tc"
+        "download_$tc" || { echo "[k230] error: failed to install $tc" >&2; exit 1; }
     done
 done

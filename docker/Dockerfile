@@ -1,4 +1,4 @@
-# K230 Docker Image (Single Image - 4 Toolchains)
+# K230 Docker Image (Single Image - TC1..TC8 downloadable toolchains)
 #
 # Design: Single image, users control which toolchains to download at runtime
 # via `k230 download-toolchains <name ..>`.
@@ -8,6 +8,8 @@
 #   TC2: Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.0.2 (Linux SDK main)
 #   TC3: riscv64-linux-musleabi (RTOS RT-Smart)
 #   TC4: riscv64ilp32-elf (Linux ILP32 kernel)
+#   TC5: xPack riscv-none-elf GCC 14.3 (NuttX, default)
+#   TC6: XuanTie LLVM V2.4.0 / TC7: xPack GCC 15.2 / TC8: xPack GCC 13.2 (download only)
 #
 # Build:
 #   docker build -t k230-builder:latest -f docker/Dockerfile .
@@ -249,6 +251,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends sudo \
     && chmod 0440 /etc/sudoers.d/k230-nopasswd \
     && visudo -cf /etc/sudoers.d/k230-nopasswd \
     && pip3 install --no-cache-dir pcpp==1.30
+
+# Additions for the NuttX toolchain refresh, again in their OWN trailing layer.
+#   libtinfo5 / libncurses5: XuanTie LLVM V2.4.0 (TC6) binaries link
+#         libtinfo.so.5 (ncurses 5); without it clang does not even start.
+RUN apt-get update && apt-get install -y --no-install-recommends libtinfo5 libncurses5 \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy scripts
 COPY scripts/entrypoint.sh /entrypoint.sh
