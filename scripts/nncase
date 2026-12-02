@@ -40,7 +40,7 @@ BASE_DIR_NAME="${NNCASE_BASE_DIR:-nncase}"
 # Toolchain dirs baked/provisioned by k230-builder (must match toolchain.sh)
 TC_RTOS="/opt/toolchains/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu"
 TC_LINUX="/opt/toolchains/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.0.2"
-TC_NUTTX="/opt/toolchains/xpack-riscv-none-elf-gcc-13.2.0-2"   # TC5, bare-metal
+TC_NUTTX="/opt/toolchains/xpack-riscv-none-elf-gcc-14.3.0-1"   # TC5, bare-metal (xPack 14.3)
 
 HOST_PROFILE="toolchains/x86_64-linux.profile.jinja"
 

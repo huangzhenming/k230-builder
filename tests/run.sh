@@ -36,6 +36,9 @@ check "rt-smart is an alias for rtos" "rt-smart"   "tc1 tc3"
 check "RT-SMART is case-insensitive"  "RT-SMART"   "tc1 tc3"
 check "nuttx -> tc5"                   "nuttx"      "tc5"
 check "llvm -> tc6"                    "llvm"       "tc6"
+check "bare tc7 passes through"       "tc7"        "tc7"
+check "bare TC8 is case-insensitive"  "TC8"        "tc8"
+check "tc9 is an error"               "tc9"        "<error>"
 check "all -> tc1+tc2+tc3+tc5"         "all"        "tc1 tc2 tc3 tc5"
 check "unknown name is an error"       "bogus"      "<error>"
 check "empty arg is an error"          ""           "<error>"
@@ -69,9 +72,19 @@ done
 check_ref "nncase TC_LINUX matches TC2_DIR" "scripts/nncase" "TC_LINUX=\"/opt/toolchains/$TC2D\""
 check_ref "nncase TC_RTOS matches TC3_DIR"  "scripts/nncase" "TC_RTOS=\"/opt/toolchains/$TC3D\""
 check_ref "nncase TC_NUTTX matches TC5_DIR" "scripts/nncase" "TC_NUTTX=\"/opt/toolchains/$TC5D\""
-for n in 1 2 3 5; do
+for n in 1 2 3; do
     check_ref "entrypoint PATH has TC$n dir" "scripts/entrypoint.sh" "/opt/toolchains/$(tc_dir "$n")/bin"
 done
+# TC5's PATH entry is derived from toolchain.sh at runtime (no literal dir), and
+# the legacy 13.2 dir (TC8) must NOT be on PATH anywhere in the entrypoint.
+check_ref "entrypoint derives TC5 dir from toolchain.sh" "scripts/entrypoint.sh" 'echo "$TC5_DIR"'
+if grep -qF "$(tc_dir 8)/bin" "$HERE/../scripts/entrypoint.sh"; then
+    echo "FAIL - entrypoint still puts legacy TC8 ($(tc_dir 8)) on PATH"; fail=$((fail + 1))
+else
+    echo "ok   - legacy TC8 dir not on entrypoint PATH"; pass=$((pass + 1))
+fi
+[ "$(tc_dir 5)" != "$(tc_dir 8)" ] && { echo "ok   - TC5 and TC8 dirs differ"; pass=$((pass + 1)); } \
+    || { echo "FAIL - TC5 dir equals TC8 dir"; fail=$((fail + 1)); }
 check_ref "entrypoint PATH has TC4 riscv/bin" "scripts/entrypoint.sh" "/opt/toolchains/$(tc_dir 4)/riscv/bin"
 
 echo "---"

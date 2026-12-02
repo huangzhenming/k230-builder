@@ -35,7 +35,7 @@ k230 pull                      # 拉取最新镜像
 ### 3. 下载工具链
 
 ```bash
-k230 download-toolchains < linux | rtos | rt-smart | nuttx | all | TC1..TC6 > [...]
+k230 download-toolchains < linux | rtos | rt-smart | nuttx | llvm | all | TC1..TC8 > [...]
 ```
 
 download-toolchains 会根据 SDK 类型参数，自动下载相应的编译工具链.
@@ -45,9 +45,21 @@ download-toolchains 会根据 SDK 类型参数，自动下载相应的编译工�
 |---|---|
 | `linux` | 下载 K230 Linux SDK 所需要的工具链 |
 | `rtos`、`rt-smart`（同义词） | 下载 K230 RT-Smart SDK 所需要的工具链 |
-| `nuttx` | 下载 K230 nuttx SDK 所需要的工具链 |
+| `nuttx` | 下载 K230 nuttx SDK 所需要的工具链（TC5） |
+| `llvm` | 下载玄铁 LLVM（TC6，仅下载，不进 PATH） |
 | `all` |  下载全部工具链（数十 GB， 非必要请勿使用此参数）|
 | `TCx` | 手动指定要下载的工具链|
+
+| 编号 | 工具链 | 用途 |
+|---|---|---|
+| TC1 | Xuantie-900 GCC 5.10.4 (glibc) | RTOS U-Boot / OpenSBI |
+| TC2 | Xuantie-900 GCC 6.6.0 (glibc) | Linux SDK |
+| TC3 | musl (RT-Smart) | RT-Smart / MPP / CanMV |
+| TC4 | RuyiSDK ILP32 (elf) | Linux ILP32 内核 |
+| TC5 | xPack riscv-none-elf GCC **14.3.0-1** | NuttX SDK 默认工具链（在 PATH 中） |
+| TC6 | 玄铁 LLVM V2.4.0（clang 18.1.8） | 仅下载，供评估 / 热点算子使用 |
+| TC7 | xPack riscv-none-elf GCC 15.2.0-1 | 仅下载 |
+| TC8 | xPack riscv-none-elf GCC 13.2.0-2 | 旧版 NuttX 工具链，仅下载 |
 
 ---
 
@@ -82,7 +94,14 @@ k230 west build --list-def       # 查看可选 board/config
 ```
 
 容器内 `riscv-none-elf-gcc`（NuttX cmake 自动识别）与 `riscv64-unknown-elf-gcc`（OpenSBI 用，
-指向前者的符号链接）都在 PATH。
+指向前者的符号链接）都在 PATH，均来自 TC5（xPack GCC 14.3）。
+
+> **从旧版镜像升级的用户**：旧版镜像的 NuttX 工具链是 xPack GCC 13.2。新镜像第一次启动时，
+> 如果发现工具链卷里只有 13.2，会自动下载 14.3（约 400 MB，只下一次）并切换过去；
+> 13.2 目录保留（现为 TC8），但不再放进 PATH。升级后请执行一次 `k230 west update`，
+> 把 NuttX SDK 同步到支持 GCC 14 的版本。确认不再需要 13.2 后，可以手动删除，释放约 1.9 GB：
+> `docker run --rm -v k230_toolchains:/t alpine rm -rf /t/xpack-riscv-none-elf-gcc-13.2.0-2`。
+> 离线环境可设 `K230_SKIP_TC_MIGRATE=1` 跳过自动下载（此时 NuttX 构建不会有可用的工具链）。
 
 ---
 
