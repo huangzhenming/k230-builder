@@ -432,6 +432,8 @@ resolve_toolchain_set() {
         tc1|tc2|tc3|tc4|tc5|tc6|tc7|tc8) echo "$norm" ;;
         linux)         echo "tc1 tc2" ;;
         rtos|rt-smart) echo "tc1 tc3" ;;
+        # dual-system k230_sdk: Kconfig.toolchain hardcodes TC1 (Linux) + TC3 (RT-Smart)
+        dual)          echo "tc1 tc3" ;;
         nuttx)         echo "tc5" ;;
         llvm)          echo "tc6" ;;
         all)           echo "tc1 tc2 tc3 tc5" ;;

@@ -35,7 +35,7 @@ k230 pull                      # 拉取最新镜像
 ### 3. 下载工具链
 
 ```bash
-k230 download-toolchains < linux | rtos | rt-smart | nuttx | llvm | all | TC1..TC8 > [...]
+k230 download-toolchains < linux | rtos | rt-smart | dual | nuttx | llvm | all | TC1..TC8 > [...]
 ```
 
 download-toolchains 会根据 SDK 类型参数，自动下载相应的编译工具链.
@@ -45,6 +45,7 @@ download-toolchains 会根据 SDK 类型参数，自动下载相应的编译工�
 |---|---|
 | `linux` | 下载 K230 Linux SDK 所需要的工具链 |
 | `rtos`、`rt-smart`（同义词） | 下载 K230 RT-Smart SDK 所需要的工具链 |
+| `dual` | 下载双系统 SDK（k230_sdk，Linux + RT-Smart）所需要的工具链（TC1 + TC3） |
 | `nuttx` | 下载 K230 nuttx SDK 所需要的工具链（TC5） |
 | `llvm` | 下载玄铁 LLVM（TC6，仅下载，不进 PATH） |
 | `all` |  下载全部工具链（数十 GB， 非必要请勿使用此参数）|
@@ -80,6 +81,26 @@ cd your-k230-linux-sdk/
 k230 download-toolchains linux
 k230 make CONF=k230_canmv_defconfig
 ```
+
+### 编译双系统 SDK（Linux + RT-Smart）
+
+[kendryte/k230_sdk](https://github.com/kendryte/k230_sdk)（大核 RT-Smart + 小核 Linux），
+需要 TC1 + TC3，路径与 SDK `Kconfig.toolchain` 中写死的 `/opt/toolchain/...` 一致：
+
+```bash
+cd k230_sdk/                                        # 必须在 SDK 根目录执行
+k230 download-toolchains dual                       # = TC1 + TC3
+mkdir -p toolchain && touch toolchain/.toolchain_ready   # 跳过 SDK 自带的工具链下载（镜像里已有）
+k230 make prepare_sourcecode                        # 下载 kmodel / nncase / buildroot dl 等（约 1 GB）
+k230 make CONF=k230_canmv_defconfig                 # 不要加 -j，SDK 不支持并行
+```
+
+产物在 `output/<CONF>/images/sysimage-sdcard.img`。
+
+> SDK 锁定的 Buildroot 2021.02 有两个 host 包（m4、fakeroot）在本镜像的 glibc 2.35 下编不过。
+> 在 SDK 根目录运行 `k230` 时，镜像会自动注入上游 Buildroot LTS 的修复补丁（不修改 SDK 源码），
+> 启动时打印 `dual-system SDK detected`。细节见 [compat/README.md](compat/README.md)，
+> 关闭用 `K230_SDK_COMPAT=0`。
 
 ### 编译 NuttX SDK
 

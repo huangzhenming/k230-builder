@@ -258,6 +258,36 @@ RUN apt-get update && apt-get install -y --no-install-recommends sudo \
 RUN apt-get update && apt-get install -y --no-install-recommends libtinfo5 libncurses5 \
     && rm -rf /var/lib/apt/lists/*
 
+# Additions for the dual-system SDK (kendryte/k230_sdk, Linux + RT-Smart), again
+# in their OWN trailing layer.
+#   libyaml-dev: mpp's host tool k230dwmapgen (src/big/mpp/userapps/src/sensor/
+#         dewarp) does pkg_check_modules(yaml-0.1) at configure time.
+#   fakeroot: the final `build-image` step (board/common/gen_image_script/
+#         gen_image_comm_func.sh) runs the HOST fakeroot, not buildroot's.
+RUN apt-get update && apt-get install -y --no-install-recommends libyaml-dev fakeroot \
+    && rm -rf /var/lib/apt/lists/*
+
+# GNU mtools 4.0.48 into /usr/local/bin (ahead of /usr/bin on PATH), shadowing
+# Ubuntu 22.04's mtools, which is really 4.0.32 ("4.0.33-1+really4.0.32").
+# 4.0.32's batch mode is broken: the genimage C binary built above populates
+# vfat images with `mcopy -bsp`, and on the dual-system SDK's app.vfat (256 MiB,
+# mkdosfs -s 32, ~92 MB of big-core ELFs) that dies with "Internal error, size
+# too big / Streamcache allocation problem", failing `make build-image`. Same
+# input works without -b, and works with -b on 4.0.48. The apt mtools stays
+# installed (other packages depend on it); only PATH precedence changes.
+RUN curl -fsSL https://ftp.gnu.org/gnu/mtools/mtools-4.0.48.tar.gz -o /tmp/mtools.tar.gz \
+    && echo "88f273c6629ad5464482e98a9980727f585eead8736c50717c95e36f05ca05dc  /tmp/mtools.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/mtools.tar.gz -C /tmp \
+    && cd /tmp/mtools-4.0.48 \
+    && ./configure --prefix=/usr/local --disable-floppyd \
+    && make -j"$(nproc)" && make install \
+    && cd / && rm -rf /tmp/mtools.tar.gz /tmp/mtools-4.0.48 \
+    && mcopy --version | head -1 | grep -q '4.0.48'
+
+# Buildroot 2021.02 host-glibc patches for the dual-system SDK, injected at run
+# time by entrypoint.sh (setup_dual_sdk_compat). See compat/README.md.
+COPY compat/buildroot-2021.02 /opt/k230-compat/buildroot-2021.02
+
 # Copy scripts
 COPY scripts/entrypoint.sh /entrypoint.sh
 COPY scripts/toolchain.sh /usr/local/bin/toolchain.sh
