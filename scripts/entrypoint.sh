@@ -114,6 +114,50 @@ prepare_build_caches() {
 }
 
 # ============================================
+# Dual-system SDK (kendryte/k230_sdk, Linux + RT-Smart) compatibility
+# ============================================
+# The dual-system SDK pins Buildroot 2021.02-git (commit 9d1d4818, identical in
+# every release v1.0.1 .. v2.1). Two of its HOST packages do not compile against
+# this image's glibc 2.35 (the SDK's own Dockerfile is Ubuntu 20.04 / glibc 2.31):
+#   host-m4 1.4.18       SIGSTKSZ is no longer a constant since glibc 2.34
+#   host-fakeroot 1.25.3 _STAT_VER / __xstat removed in glibc 2.33
+# The fixes are upstream Buildroot's own backports from 2021.02.12 LTS, shipped in
+# /opt/k230-compat/buildroot-2021.02 and added to BR2_GLOBAL_PATCH_DIR without
+# touching the SDK tree.
+#
+# Injection: MAKEFLAGS carries a command-line variable definition, so it reaches
+# every nested make (SDK -> buildroot-ext -> buildroot) and overrides the
+# assignment in buildroot's .config. A command-line value REPLACES rather than
+# appends, so the SDK's own value ("$(TOPDIR)/../package/patches", identical in
+# all its buildroot defconfigs) is reproduced in front of ours. `$$` keeps
+# $(TOPDIR) unexpanded until buildroot itself, where it means the buildroot dir.
+#
+# Scope is deliberately narrow: this Buildroot only looks up <dir>/<package>/
+# (no per-version subdirs), so the patches must never reach another SDK's newer
+# Buildroot. Hence: exact BR2_VERSION match, and every buildroot defconfig must
+# carry exactly the expected BR2_GLOBAL_PATCH_DIR line. Opt out: K230_SDK_COMPAT=0.
+K230_DUAL_SDK_BR2_VERSION=9d1d4818c39d97ad7a1cdf6e075b9acae6dfff71
+K230_DUAL_SDK_COMPAT_DIR=/opt/k230-compat/buildroot-2021.02
+setup_dual_sdk_compat() {
+    local ws=/workspace brx=/workspace/src/little/buildroot-ext cfg
+    local sdk_gpd='BR2_GLOBAL_PATCH_DIR="$(TOPDIR)/../package/patches"'
+    [ "${K230_SDK_COMPAT:-1}" = 0 ] && return 0
+    [ -f "$ws/repo.mak" ] && [ -f "$brx/Makefile" ] || return 0
+    grep -Eq "^BR2_VERSION[[:space:]]*=[[:space:]]*$K230_DUAL_SDK_BR2_VERSION\$" "$brx/Makefile" || return 0
+    [ -d "$K230_DUAL_SDK_COMPAT_DIR" ] || return 0
+    for cfg in "$brx"/configs/*_defconfig; do
+        [ -e "$cfg" ] || continue
+        if [ "$(grep -c '^BR2_GLOBAL_PATCH_DIR=' "$cfg")" != 1 ] || ! grep -qxF "$sdk_gpd" "$cfg"; then
+            echo "[k230] warning: dual-system SDK detected, but $(basename "$cfg") sets an unexpected"
+            echo "[k230]   BR2_GLOBAL_PATCH_DIR; NOT injecting the glibc compat patches (m4/fakeroot)."
+            return 0
+        fi
+    done
+    export MAKEFLAGS="${MAKEFLAGS:+$MAKEFLAGS }BR2_GLOBAL_PATCH_DIR=\$\$(TOPDIR)/../package/patches\\ $K230_DUAL_SDK_COMPAT_DIR"
+    echo "[k230] dual-system SDK detected: buildroot glibc compat patches enabled (K230_SDK_COMPAT=0 to disable)"
+}
+
+# ============================================
 # Main execution
 # ============================================
 create_user
@@ -137,6 +181,10 @@ k230_setup_env
 
 # Make the nncase conan/NuGet caches writable by the build user.
 prepare_build_caches
+
+# Dual-system SDK: inject Buildroot host-glibc patches via MAKEFLAGS (exported,
+# so gosu/env below pass it on to the build command and interactive shells).
+setup_dual_sdk_compat
 
 case "${1:-}" in
     download-toolchains|list-toolchains)

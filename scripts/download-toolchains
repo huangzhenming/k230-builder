@@ -9,7 +9,7 @@ esac
 
 if [ $# -eq 0 ]; then
     echo "[k230] error: no toolchain specified" >&2
-    echo "[k230] usage: download-toolchains <TC1..TC8|linux|rtos|rt-smart|nuttx|llvm|all> [...]" >&2
+    echo "[k230] usage: download-toolchains <TC1..TC8|linux|rtos|rt-smart|dual|nuttx|llvm|all> [...]" >&2
     echo "[k230] run 'download-toolchains -l' to list toolchains" >&2
     exit 2
 fi
