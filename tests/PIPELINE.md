@@ -12,7 +12,7 @@ tests/report.sh                 <- 唯一入口，编排 + 生成报告
   ├─ tests/smoke.sh              (stage: smoke)
   ├─ tests/run.sh                (stage: unit)
   ├─ tests/t2-toolchains.sh      (stage: toolchains)
-  ├─ tests/t3-sdk.sh <linux|rtos|nuttx>   (stage: sdk-*)
+  ├─ tests/t3-sdk.sh <linux|rtos|nuttx|dual>   (stage: sdk-*)
   └─ tests/t4-nncase.sh <compiler|kmodel|runtime-*>  (stage: nncase-*)
 ```
 
@@ -37,7 +37,7 @@ tests/report.sh                 <- 唯一入口，编排 + 生成报告
 
 ```
 image smoke unit toolchains
-sdk-linux sdk-rtos sdk-nuttx
+sdk-linux sdk-rtos sdk-nuttx sdk-dual
 nncase-compiler nncase-kmodel
 nncase-runtime-rtos nncase-runtime-linux nncase-runtime-nuttx
 ```
@@ -91,6 +91,7 @@ K230_CI_IMAGE / K230_CI_VOLUME       # 同上，可选覆盖默认值
 K230_CI_LINUX_SDK / _CLEAN_CMD / _CMD / _ART   # sdk-linux + nncase-runtime-linux 用
 K230_CI_RTOS_SDK  / _CLEAN_CMD / _CMD / _ART   # sdk-rtos  + nncase-runtime-rtos  用
 K230_CI_NUTTX_SDK / _CLEAN_CMD / _CMD / _ART   # sdk-nuttx 用
+K230_CI_DUAL_SDK  / _CLEAN_CMD / _CMD / _ART   # sdk-dual  用
 K230_CI_NO_CLEAN                     # 设了就跳过所有清理——仅本地调试用
 K230_CI_NUTTX_EXPORT                 # nncase-runtime-nuttx 用（不设则该 stage 跳过）
 K230_CI_REPORT_DIR                   # 报告/日志输出目录，默认 <repo>/reports
@@ -104,6 +105,7 @@ $K230_CI_WORKSPACE/
 ├── k230_linux_sdk/   sdk-linux 构建，nncase-runtime-linux 复用
 ├── k230_rtos_sdk/    sdk-rtos  构建，nncase-runtime-rtos  复用
 ├── k230_nuttx_sdk/   sdk-nuttx 构建（west workspace）
+├── k230_sdk/         sdk-dual  构建（双系统 SDK，git clone 即可）
 ├── nncase/           nncase 基础仓库（缺失时 scripts/nncase 会自动 clone）
 └── nncase-k80/       nncase 插件仓库（nncase-* stage 必需，不会自动 clone）
 ```
@@ -225,10 +227,10 @@ K230_CI_IMAGE=k230-builder:regression ./tests/t2-toolchains.sh
 这一步的意义：把"工具链 URL/sha256 失效"或"解压后的目录结构变了"这种问题
 提前到几分钟内暴露，而不是让它在一小时后的 SDK 构建中间才报错。
 
-### 3.3 t3-sdk.sh（stage: `sdk-linux` / `sdk-rtos` / `sdk-nuttx`）
+### 3.3 t3-sdk.sh（stage: `sdk-linux` / `sdk-rtos` / `sdk-nuttx` / `sdk-dual`）
 
 ```bash
-./tests/t3-sdk.sh <linux|rtos|nuttx>
+./tests/t3-sdk.sh <linux|rtos|nuttx|dual>
 ```
 
 唯一位置参数是目标名（`report.sh` 传入时是从 `sdk-nuttx` 里剥掉
@@ -241,6 +243,7 @@ K230_CI_IMAGE=k230-builder:regression ./tests/t2-toolchains.sh
 | linux | `K230_CI_LINUX_SDK`（`k230_linux_sdk`） | `K230_CI_LINUX_CLEAN_CMD`（`rm -rf output`） | `K230_CI_LINUX_CMD`（`make CONF=k230_canmv_defconfig`） | `K230_CI_LINUX_ART`（`*.img`） |
 | rtos  | `K230_CI_RTOS_SDK`（`k230_rtos_sdk`）   | `K230_CI_RTOS_CLEAN_CMD`（`make clean; rm -rf output`） | `K230_CI_RTOS_CMD`（同上） | `K230_CI_RTOS_ART`（`*.img`） |
 | nuttx | `K230_CI_NUTTX_SDK`（`k230_nuttx_sdk`） | `K230_CI_NUTTX_CLEAN_CMD`（`west clean`） | `K230_CI_NUTTX_CMD`（`west build`） | `K230_CI_NUTTX_ART`（`*.img`） |
+| dual  | `K230_CI_DUAL_SDK`（`k230_sdk`） | `K230_CI_DUAL_CLEAN_CMD`（`git clean -xdff` + `git checkout`，`-e` 保留下载内容，全文见 t3-sdk.sh） | `K230_CI_DUAL_CMD`（首次自动 `make prepare_sourcecode`，再 `make CONF=k230_canmv_defconfig`） | `K230_CI_DUAL_ART`（`sysimage-sdcard.img`） |
 
 **为什么必须清理**：workspace 下的 SDK checkout 跨 CI run 长期存在，不清就是
 增量空构建——一个编译单元都不跑，stage 照样绿。所以每次回归都是全量从零构建。
@@ -254,7 +257,9 @@ K230_CI_IMAGE=k230-builder:regression ./tests/t2-toolchains.sh
 要先 `make clean`），但也**不能**用 `make distclean`（它删 `.config`，而默认构建
 命令 `make CONF=...` 不是 `%_defconfig` 目标）；nuttx 必须用 `west clean` 而不是
 `rm -rf build`（前者才会对每个 project 跑 `git clean -xdf`，清掉
-`nuttx/build-<board>/`）。
+`nuttx/build-<board>/`）；dual 的 `make clean` 只删 `output/<CONF>`，而 mpp/rt-smart/cdk 在树内构建、
+还会改写被跟踪的 `liblvgl*.a` 等文件，残留的 `k230dwmapgen` 构建目录会掩盖 `libyaml-dev` 这类宿主依赖回退，
+所以把整个 checkout 还原到 HEAD，只用锚定的 `-e` 保留 `prepare_sourcecode` 下载的约 1GB 内容。
 
 流程：
 1. SDK 目录若是绝对路径直接用；否则要求 `K230_CI_WORKSPACE` 已设置，拼成

@@ -77,7 +77,32 @@ case "$target" in
         cmd="${K230_CI_NUTTX_CMD:-west build}"
         art="${K230_CI_NUTTX_ART:-*.img}"
         ;;
-    *) echo "usage: $0 <linux|rtos|nuttx>"; exit 2 ;;
+    dual)
+        # Dual-system k230_sdk (Linux + RT-Smart). Its `make clean` only removes
+        # output/<CONF>, but mpp / rt-smart / cdk build IN-TREE (objects, the
+        # k230dwmapgen host-tool build dir under src/big/mpp) and the build even
+        # rewrites tracked files (mpp's liblvgl*.a, sdk_autoconf.h). A stale
+        # in-tree k230dwmapgen build would mask exactly the host-dependency
+        # regressions (libyaml-dev, ...) this stage exists for, so restore the
+        # whole checkout to HEAD instead: `git clean -xdff` + `git checkout`.
+        # That also removes the extracted buildroot-<hash>/ tree (re-extracted
+        # from dl/ in seconds), so the compat patch injection is re-tested.
+        # Kept with -e (anchored at the repo root): what `make prepare_sourcecode`
+        # downloads (~1 GB, see the SDK Makefile) plus our toolchain marker, so a
+        # clean costs CPU, not bandwidth. If a future SDK downloads something
+        # new, it gets cleaned and the build fails loudly on the missing file —
+        # never silently. safe.directory: the container HOME is ephemeral, and
+        # git refuses a checkout owned by a different uid.
+        sdk="${K230_CI_DUAL_SDK:-k230_sdk}"
+        clean="${K230_CI_DUAL_CLEAN_CMD:-git config --global --add safe.directory '*' && git clean -xdff -q -e /src/.src_fetched -e /src/big/kmodel -e /src/big/nncase -e /src/big/utils -e /src/little/utils/firmware/AiW4211L_demo_allinone.bin -e /src/little/buildroot-ext/package/tuning-server -e /src/little/buildroot-ext/dl -e /board/common/post_copy_rootfs/app -e /board/common/post_copy_rootfs/lib -e /tools/tuning-tool-client -e /toolchain && git checkout -q -- .}"
+        # Self-provisioning: skip the SDK's own toolchain download (TC1 + TC3
+        # come from the volume, see README), and run prepare_sourcecode only on
+        # a fresh checkout. No -j: the SDK does not support parallel make.
+        cmd="${K230_CI_DUAL_CMD:-mkdir -p toolchain && touch toolchain/.toolchain_ready && { [ -f src/.src_fetched ] || make prepare_sourcecode; } && make CONF=k230_canmv_defconfig}"
+        # Exact name: rt-smart ships small tracked *.img under tools/.
+        art="${K230_CI_DUAL_ART:-sysimage-sdcard.img}"
+        ;;
+    *) echo "usage: $0 <linux|rtos|nuttx|dual>"; exit 2 ;;
 esac
 
 IMAGE="${K230_CI_IMAGE:-k230-builder:latest}"
