@@ -98,7 +98,7 @@ case "$target" in
         # Self-provisioning: skip the SDK's own toolchain download (TC1 + TC3
         # come from the volume, see README), and run prepare_sourcecode only on
         # a fresh checkout. No -j: the SDK does not support parallel make.
-        cmd="${K230_CI_DUAL_CMD:-mkdir -p toolchain && touch toolchain/.toolchain_ready && { [ -f src/.src_fetched ] || make prepare_sourcecode; } && make CONF=k230_canmv_defconfig}"
+        cmd="${K230_CI_DUAL_CMD:-mkdir -p toolchain && touch toolchain/.toolchain_ready && ( [ -f src/.src_fetched ] || make prepare_sourcecode ) && make CONF=k230_canmv_defconfig}"
         # Exact name: rt-smart ships small tracked *.img under tools/.
         art="${K230_CI_DUAL_ART:-sysimage-sdcard.img}"
         ;;
