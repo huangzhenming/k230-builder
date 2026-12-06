@@ -6,7 +6,7 @@
 # Stages (in dependency order — runtimes reuse the SDK dirs the sdk-* stages
 # built, kmodel needs the compiler stage):
 #   image smoke unit toolchains
-#   sdk-linux sdk-rtos sdk-nuttx
+#   sdk-linux sdk-rtos sdk-nuttx sdk-dual
 #   nncase-compiler nncase-kmodel
 #   nncase-runtime-rtos nncase-runtime-linux nncase-runtime-nuttx
 #
@@ -30,11 +30,11 @@ export K230_CI_IMAGE="${K230_CI_IMAGE:-k230-builder:regression}"
 export K230_CI_VOLUME="${K230_CI_VOLUME:-k230_toolchains_ci}"
 
 # ALL_STAGES=(image smoke unit toolchains
-#             sdk-linux sdk-rtos sdk-nuttx
+#             sdk-linux sdk-rtos sdk-nuttx sdk-dual
 #             nncase-compiler nncase-kmodel
 #             nncase-runtime-rtos nncase-runtime-linux nncase-runtime-nuttx)
 ALL_STAGES=(image smoke unit toolchains
-            sdk-linux sdk-rtos sdk-nuttx)
+            sdk-linux sdk-rtos sdk-nuttx sdk-dual)
 
 if [ $# -gt 0 ]; then STAGES=("$@"); else STAGES=("${ALL_STAGES[@]}"); fi
 
